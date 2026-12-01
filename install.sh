@@ -225,6 +225,38 @@ get_asd_home() {
   fi
 }
 
+# The relay client was called asd-tunnel before v1.35.0. Remove the old copy
+# once viaalink-relay is in place and runs; tunnels started from it keep
+# running until they are restarted. A systemd unit that starts the old client
+# by its path would fail at the next boot, so the copy stays while one of the
+# given unit directories still names it, and the units are listed.
+remove_old_relay_client() {
+  local bin_dir="$1"
+  shift
+  local old="$bin_dir/asd-tunnel"
+  [[ -f "$old" ]] || return 0
+  "$bin_dir/viaalink-relay" --version >/dev/null 2>&1 || return 0
+  # The data directory has two spellings (asd is a symlink to via).
+  local alt="$old"
+  case "$bin_dir" in
+    */via/bin) alt="${bin_dir%/via/bin}/asd/bin/asd-tunnel" ;;
+    */asd/bin) alt="${bin_dir%/asd/bin}/via/bin/asd-tunnel" ;;
+  esac
+  local users="" dir found
+  for dir in "$@"; do
+    [[ -d "$dir" ]] || continue
+    found=$(grep -rlsF -e "$old" -e "$alt" "$dir" 2>/dev/null || true)
+    [[ -n "$found" ]] && users+="$found"$'\n'
+  done
+  if [[ -n "$users" ]]; then
+    warn "Kept the old asd-tunnel in $bin_dir/: these units still start it. Change them to $bin_dir/viaalink-relay, then delete it."
+    printf '%s' "$users" | sed 's/^/         /'
+    return 0
+  fi
+  rm -f "$old"
+  info "Removed the old asd-tunnel from $bin_dir/ (running tunnels keep running until restarted)"
+}
+
 # Detect platform
 detect_platform() {
   local os arch
@@ -758,13 +790,7 @@ Refusing install."
       done
     fi
 
-    # The relay client was called asd-tunnel before v1.35.0. Remove the old
-    # copy once viaalink-relay is in place and runs. Tunnels started from it
-    # keep running until they are restarted.
-    if [[ -f "$asd_bin_dir/asd-tunnel" ]] && "$asd_bin_dir/viaalink-relay" --version >/dev/null 2>&1; then
-      rm -f "$asd_bin_dir/asd-tunnel"
-      info "Removed the old asd-tunnel from $asd_bin_dir/ (running tunnels keep running until restarted)"
-    fi
+    remove_old_relay_client "$asd_bin_dir" /etc/systemd/system "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   fi
 
   # Install assets to global ASD home (must match CLI's getAsdHome() logic)

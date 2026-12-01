@@ -324,7 +324,7 @@ came back, errors. `via net urls` shows both addresses:
 ```
     shopdb
       TCP     tcp://127.0.0.1:41871
-      Inspect http://localhost:40213/  🔎 SQL of new connections
+      Inspect http://localhost:40213/  🔎 queries of new connections
 ```
 
 Connect your client to the TCP address (`sslmode=disable`) and open the

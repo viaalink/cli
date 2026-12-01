@@ -391,6 +391,31 @@ via inspect start    # Start mitmproxy
 via inspect stop     # Stop mitmproxy
 ```
 
+#### A phone's or computer's traffic: `via inspect start --device`
+
+```bash
+via inspect start --device                  # prints a WireGuard config and QR code
+via inspect start --device --listen 192.168.1.20
+via inspect stop --device                   # stop; the device's config stays valid
+via inspect stop --device --forget          # stop and remove the keys
+```
+
+Scan the QR code in the WireGuard app on the phone, or import the printed
+config on a computer: all of the device's traffic, TCP and UDP, then goes
+through this machine. Only that config's key can connect, and the listener
+binds to one address of this machine.
+
+TLS is not opened, so the device needs no certificate installed. Each flow is
+recorded as an observer on the network path sees it: the host (from SNI), the
+TLS version, and whether the payload is readable.
+
+Each start is one run, in `<via home>/workspace/mitmproxy/device/runs/`:
+`<run-id>.jsonl` holds one line per flow, and `<run-id>.meta.json` holds the
+run's control canary (`--canary <value>`, or a fresh `vl-canary-…`). Send the
+canary in the clear from the device; a run whose log never shows it saw
+nothing. `--channel <id>=<host>[:port]` names the flows to a host in the log.
+`via inspect stop` closes the run: its sidecar gets `ended_at`.
+
 ---
 
 ## Caddy Commands
